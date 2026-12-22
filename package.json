@@ -1,0 +1,22 @@
+{
+  "name": "employee-management-app",
+  "version": "1.0.0",
+  "description": "Simple 3-tier Node.js Employee Management web app with MySQL for build tool and deployment practice",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "start:dist": "node dist/src/server.js",
+    "build": "node scripts/build.js",
+    "db:init": "node scripts/init-db.js",
+    "db:seed": "node scripts/init-db.js --seed",
+    "test": "node --test test/unit.test.js",
+    "test:e2e": "node --test test/e2e.test.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mysql2": "^3.14.0"
+  }
+}

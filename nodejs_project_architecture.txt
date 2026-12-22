@@ -1,0 +1,27 @@
+3-Tier Node.js Employee Management Architecture
+================================================
+
+Tier 1 - Presentation Tier (Browser UI)
+  - public/index.html, public/styles.css, public/app.js
+  - Communicates with the API tier over HTTP/JSON via fetch()
+  - Supports search, status filtering, add, edit, delete, and DB health display
+
+Tier 2 - Application / API Tier (Node.js + Express)
+  - src/server.js          HTTP startup, DB connectivity check, graceful shutdown
+  - src/app.js             REST routes, static file serving, security headers, error handling
+  - src/employeeService.js Input validation, normalization, error mapping (400/404/409)
+  - src/config.js          Environment variable loading (.env optional)
+
+Tier 3 - Data Tier (Repository + MySQL)
+  - src/db.js              mysql2 connection pool and health ping
+  - src/employeeRepo.js    Parameterized CRUD and search queries
+  - db/schema.sql          employees table schema
+  - db/seed.sql            Idempotent sample data
+
+Build & Deployment Flow
+  1. npm ci                Install locked dependencies
+  2. npm test              Run unit tests (node:test)
+  3. npm run build         Syntax-check JS files and assemble dist/ + build-info.json
+  4. npm run db:seed       Create DB/table and load sample employees
+  5. npm run start:dist    Run built artifact from dist/ (or deploy via Dockerfile / docker-compose.yml)
+  6. npm run test:e2e      Run live HTTP + MySQL integration tests
