@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: employee-config
+data:
+  PORT: "3000"
+  NODE_ENV: "production"
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_NAME: "employee_db"
+  # Isolated in-cluster practice DB only; switch to DB_SSL: "true" for managed MySQL.
+  DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"

@@ -1,0 +1,13 @@
+node_modules
+dist
+.git
+.github
+.env
+.env.*
+k8s
+test
+*.log
+README.md
+nodejs_project_architecture.txt
+docker-compose.yml
+Dockerfile

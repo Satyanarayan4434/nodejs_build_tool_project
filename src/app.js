@@ -26,14 +26,20 @@ function createApp({
   app.use(express.json({ limit: '64kb' }));
   app.use(express.static(path.resolve(__dirname, '..', 'public')));
 
-  app.get('/api/health', async (req, res) => {
+  app.get('/api/healthz', (req, res) => {
+    res.json({ status: 'ok' });
+  });
+
+  const readinessHandler = async (req, res) => {
     try {
       await checkConnection();
       res.json({ status: 'ok', db: 'connected' });
     } catch {
       res.status(503).json({ status: 'error', db: 'disconnected' });
     }
-  });
+  };
+  app.get('/api/readyz', readinessHandler);
+  app.get('/api/health', readinessHandler);
 
   app.get('/api/employees', async (req, res) => {
     const data = await service.listEmployees(req.query);

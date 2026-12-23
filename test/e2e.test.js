@@ -12,7 +12,15 @@ async function request(path, options = {}) {
   return { status: res.status, headers: res.headers, body };
 }
 
-test('health endpoint confirms DB connectivity and security headers', async () => {
+test('liveness, readiness, and health endpoints work with security headers', async () => {
+  const live = await request('/api/healthz');
+  assert.equal(live.status, 200);
+  assert.deepEqual(live.body, { status: 'ok' });
+
+  const ready = await request('/api/readyz');
+  assert.equal(ready.status, 200);
+  assert.deepEqual(ready.body, { status: 'ok', db: 'connected' });
+
   const { status, headers, body } = await request('/api/health');
   assert.equal(status, 200);
   assert.deepEqual(body, { status: 'ok', db: 'connected' });

@@ -11,26 +11,31 @@ async function main() {
     throw new Error(`Invalid DB_NAME "${config.db.database}". Use letters, numbers, and underscores only.`);
   }
 
+  const { database, ...connConfig } = config.db;
   const conn = await mysql.createConnection({
-    host: config.db.host,
-    port: config.db.port,
-    user: config.db.user,
-    password: config.db.password,
+    ...connConfig,
     multipleStatements: true,
   });
 
   try {
-    await conn.query(`CREATE DATABASE IF NOT EXISTS \`${config.db.database}\``);
-    await conn.query(`USE \`${config.db.database}\``);
+    try {
+      await conn.query(`CREATE DATABASE IF NOT EXISTS \`${database}\``);
+    } catch (err) {
+      // Least-privilege DB users in Docker/K8s may lack CREATE DATABASE permission.
+      if (err.code !== 'ER_DBACCESS_DENIED_ERROR' && err.code !== 'ER_SPECIFIC_ACCESS_DENIED_ERROR') {
+        throw err;
+      }
+    }
+    await conn.query(`USE \`${database}\``);
 
     const schemaSql = fs.readFileSync(path.resolve(__dirname, '..', 'db', 'schema.sql'), 'utf8');
     await conn.query(schemaSql);
-    console.log(`Applied schema to "${config.db.database}".`);
+    console.log(`Applied schema to "${database}".`);
 
     if (withSeed) {
       const seedSql = fs.readFileSync(path.resolve(__dirname, '..', 'db', 'seed.sql'), 'utf8');
       await conn.query(seedSql);
-      console.log(`Applied seed data to "${config.db.database}".`);
+      console.log(`Applied seed data to "${database}".`);
     }
   } finally {
     await conn.end();

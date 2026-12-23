@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test-and-build
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: employee_db
+          MYSQL_USER: emp_user
+          MYSQL_PASSWORD: ci_app_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="MYSQL_PWD=ci_root_password mysqladmin ping -h 127.0.0.1 -u root --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=15
+    env:
+      PORT: "3000"
+      NODE_ENV: production
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+      DB_USER: emp_user
+      DB_PASSWORD: ci_app_password
+      DB_NAME: employee_db
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run db:seed
+      - name: Start built app and run E2E tests
+        run: |
+          npm run start:dist &
+          APP_PID=$!
+          trap "kill $APP_PID 2>/dev/null || true" EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/readyz >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3000/api/readyz
+          curl -sf http://127.0.0.1:3000/api/healthz
+          npm run test:e2e
+
+  docker-and-k8s:
+    runs-on: ubuntu-latest
+    needs: test-and-build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose config
+        run: docker compose config --quiet
+      - name: Build Docker image
+        run: docker build -t employee-management-app:${{ github.sha }} .
+      - name: Render Kubernetes manifests
+        run: |
+          cp k8s/secret.example.yaml k8s/secret.yaml
+          kubectl kustomize k8s/ >/dev/null
+          rm -f k8s/secret.yaml

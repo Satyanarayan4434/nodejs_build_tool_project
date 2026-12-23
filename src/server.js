@@ -9,15 +9,21 @@ async function start() {
     await checkConnection();
     console.log(`Connected to MySQL database "${config.db.database}" at ${config.db.host}:${config.db.port}`);
   } catch (err) {
-    console.error(`Warning: MySQL not reachable yet (${err.message}). /api/health will report 503 until connected.`);
+    console.error(`Warning: MySQL not reachable yet (${err.message}). /api/readyz will report 503 until connected.`);
   }
 
   const server = app.listen(config.port, () => {
     console.log(`Employee Management app listening on http://localhost:${config.port}`);
   });
 
-  const shutdown = () => {
-    console.log('Shutting down gracefully...');
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`Received ${signal}, shutting down gracefully...`);
+    // Ensure K8s rolling updates exit even if a client holds a socket open.
+    const forceTimer = setTimeout(() => process.exit(1), 10_000);
+    forceTimer.unref();
     server.close(async () => {
       try {
         await closePool();
@@ -25,10 +31,13 @@ async function start() {
         process.exit(0);
       }
     });
+    if (typeof server.closeIdleConnections === 'function') {
+      server.closeIdleConnections();
+    }
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 start();

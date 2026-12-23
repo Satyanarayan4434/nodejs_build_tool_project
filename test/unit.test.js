@@ -9,6 +9,7 @@ const {
   createEmployeeService,
 } = require('../src/employeeService');
 const { escapeLike } = require('../src/employeeRepo');
+const { createApp } = require('../src/app');
 
 const validInput = {
   first_name: '  Maya  ',
@@ -141,4 +142,39 @@ test('service maps duplicate email and missing records to HTTP status errors', a
     () => service.deleteEmployee(999),
     (err) => err instanceof AppError && err.status === 404
   );
+});
+
+test('healthz stays 200 while readyz and health reflect DB status', async () => {
+  let dbUp = false;
+  const app = createApp({
+    repo: { findAll: async () => [] },
+    checkConnection: async () => {
+      if (!dbUp) throw new Error('down');
+      return true;
+    },
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const live = await fetch(`${base}/api/healthz`);
+    assert.equal(live.status, 200);
+    assert.deepEqual(await live.json(), { status: 'ok' });
+
+    const readyDown = await fetch(`${base}/api/readyz`);
+    assert.equal(readyDown.status, 503);
+    assert.deepEqual(await readyDown.json(), { status: 'error', db: 'disconnected' });
+
+    dbUp = true;
+    const readyUp = await fetch(`${base}/api/readyz`);
+    assert.equal(readyUp.status, 200);
+    assert.deepEqual(await readyUp.json(), { status: 'ok', db: 'connected' });
+
+    const healthUp = await fetch(`${base}/api/health`);
+    assert.equal(healthUp.status, 200);
+    assert.deepEqual(await healthUp.json(), { status: 'ok', db: 'connected' });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

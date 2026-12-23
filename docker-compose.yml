@@ -1,6 +1,7 @@
 services:
   db:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_local_only}
       MYSQL_DATABASE: ${DB_NAME:-employee_db}
@@ -13,13 +14,14 @@ services:
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_local_only}"]
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -u root --silent"]
       interval: 5s
       timeout: 5s
       retries: 15
 
   app:
     build: .
+    restart: unless-stopped
     environment:
       PORT: 3000
       NODE_ENV: production
@@ -28,11 +30,19 @@ services:
       DB_USER: ${DB_USER:-emp_user}
       DB_PASSWORD: ${DB_PASSWORD:-emp_local_only}
       DB_NAME: ${DB_NAME:-employee_db}
+      # Local Compose network only; use DB_SSL=true for remote/managed MySQL.
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
     ports:
       - "3000:3000"
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
 
 volumes:
   mysql_data:

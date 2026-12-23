@@ -2,11 +2,7 @@ const mysql = require('mysql2/promise');
 const config = require('./config');
 
 const pool = mysql.createPool({
-  host: config.db.host,
-  port: config.db.port,
-  user: config.db.user,
-  password: config.db.password,
-  database: config.db.database,
+  ...config.db,
   waitForConnections: true,
   connectionLimit: 10,
   // Return DATE as YYYY-MM-DD and DECIMAL as JS numbers to avoid timezone shifts.
