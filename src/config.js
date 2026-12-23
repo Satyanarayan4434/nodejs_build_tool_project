@@ -16,7 +16,7 @@ const db = {
   port: Number.isInteger(dbPort) && dbPort > 0 ? dbPort : 3306,
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'employee_db',
+  database: process.env.DB_NAME || '',
 };
 if (toBool(process.env.DB_SSL)) {
   db.ssl = { rejectUnauthorized: true };
